@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let menu = NSMenu()
     private var timer: Timer?
     private var subscriptions = Set<AnyCancellable>()
+    private var notificationObservers: [NSObjectProtocol] = []
     private var settingsWindowController: SettingsWindowController?
 
     init(demo: Bool) {
@@ -44,11 +45,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         store.$language.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$connected.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$accessDenied.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
-        NSWorkspace.shared.notificationCenter.addObserver(
-            self, selector: #selector(refreshAfterWake), name: NSWorkspace.didWakeNotification, object: nil
+        notificationObservers.append(
+            MainActorNotificationObserver.observe(
+                center: NSWorkspace.shared.notificationCenter,
+                name: NSWorkspace.didWakeNotification
+            ) { [weak self] in self?.refreshAfterWake() }
         )
-        NotificationCenter.default.addObserver(self, selector: #selector(refreshAfterWake), name: .NSCalendarDayChanged, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(systemLocaleChanged), name: NSLocale.currentLocaleDidChangeNotification, object: nil)
+        notificationObservers.append(
+            MainActorNotificationObserver.observe(
+                center: .default,
+                name: .NSCalendarDayChanged
+            ) { [weak self] in self?.refreshAfterWake() }
+        )
+        notificationObservers.append(
+            MainActorNotificationObserver.observe(
+                center: .default,
+                name: NSLocale.currentLocaleDidChangeNotification
+            ) { [weak self] in self?.systemLocaleChanged() }
+        )
         updateMenu()
         if CommandLine.arguments.contains("--settings") { openSettings() }
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
@@ -174,9 +188,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func quit() { NSApplication.shared.terminate(nil) }
 
-    @objc private func refreshAfterWake() { store.refresh(); updateMenu() }
+    private func refreshAfterWake() { store.refresh(); updateMenu() }
 
-    @objc private func systemLocaleChanged() {
+    private func systemLocaleChanged() {
         store.systemLanguageDidChange()
         updateMenu()
     }

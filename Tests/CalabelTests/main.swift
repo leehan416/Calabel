@@ -1,8 +1,9 @@
 import Foundation
+import Dispatch
 
 @main
 struct AgendaLogicChecks {
-    static func main() {
+    static func main() async {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         var checkCount = 0
         func item(_ id: String = "a", start: TimeInterval = 0, end: TimeInterval = 3_600, allDay: Bool = false) -> CalendarItem {
@@ -12,6 +13,9 @@ struct AgendaLogicChecks {
             checkCount += 1
             guard condition() else { fputs("FAIL: \(rule)\n", stderr); exit(1) }
         }
+
+        let callbackOnMainActor = await notificationCallbackRunsOnMainActor()
+        expect(callbackOnMainActor, "background-posted notification callback runs on the main actor")
 
         expect(AgendaLogic.moment(in: [item()], now: now) == .inProgress(item()), "start is in progress")
         expect(AgendaLogic.moment(in: [item()], now: now.addingTimeInterval(3_600)) == .none, "end is exclusive")
@@ -147,5 +151,21 @@ struct AgendaLogicChecks {
         expect(EventURLBuilder.make(for: unlinked) == nil, "event without Calendar identifier has no deep link")
         defaults.removePersistentDomain(forName: domain)
         print("PASS: \(checkCount) deterministic checks")
+    }
+    @MainActor
+    private static func notificationCallbackRunsOnMainActor() async -> Bool {
+        let center = NotificationCenter()
+        let name = Notification.Name("Calabel.NotificationMainActor.Test")
+        var observer: NSObjectProtocol?
+        let callbackOnMainThread = await withCheckedContinuation { continuation in
+            observer = MainActorNotificationObserver.observe(center: center, name: name) {
+                continuation.resume(returning: Thread.isMainThread)
+            }
+            DispatchQueue.global(qos: .userInitiated).async {
+                center.post(name: name, object: nil)
+            }
+        }
+        if let observer { center.removeObserver(observer) }
+        return callbackOnMainThread
     }
 }
