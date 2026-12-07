@@ -75,6 +75,18 @@ private struct CalendarSettingsView: View {
                     range: 1...8,
                     accessibilityLabel: localizer.text(.markerThicknessAccessibility)
                 )
+                HStack(spacing: 10) {
+                    Text(localizer.text(.statusLookAhead))
+                        .frame(width: 150, alignment: .leading)
+                    Stepper(value: $store.lookAheadHours, in: 1...168) {
+                        Text(localizer.hourCount(store.lookAheadHours))
+                            .monospacedDigit()
+                    }
+                    .accessibilityLabel(localizer.text(.statusLookAheadAccessibility))
+                }
+                Text(localizer.text(.statusLookAheadExplanation))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
 
                 Divider()
 

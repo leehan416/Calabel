@@ -23,6 +23,9 @@ final class CalendarStore: ObservableObject {
     @Published var markerThickness = 3.0 {
         didSet { preferences.markerThickness = markerThickness }
     }
+    @Published var lookAheadHours = 12 {
+        didSet { preferences.lookAheadHours = lookAheadHours; refresh() }
+    }
     @Published var language: AppLanguage {
         didSet { preferences.language = language }
     }
@@ -41,6 +44,7 @@ final class CalendarStore: ObservableObject {
         self.menuBarFontSize = preferences.menuBarFontSize
         self.markerTextSpacing = preferences.markerTextSpacing
         self.markerThickness = preferences.markerThickness
+        self.lookAheadHours = preferences.lookAheadHours
         self.language = preferences.language
         if demo {
             connected = true
@@ -93,7 +97,8 @@ final class CalendarStore: ObservableObject {
         guard !chosen.isEmpty else { events = []; return }
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: Date())
-        let end = calendar.date(byAdding: .day, value: 7, to: start) ?? start.addingTimeInterval(7 * 86_400)
+        let agendaEnd = calendar.date(byAdding: .day, value: 7, to: start) ?? start.addingTimeInterval(7 * 86_400)
+        let end = AgendaLogic.eventQueryEnd(now: Date(), agendaEnd: agendaEnd, lookAheadHours: lookAheadHours)
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: chosen)
         events = store.events(matching: predicate).map(Self.map).sorted { $0.start < $1.start }
     }

@@ -58,6 +58,20 @@ enum AgendaLogic {
         return .none
     }
 
+    static func statusMoment(in events: [CalendarItem], now: Date, lookAheadHours: Int) -> EventMoment {
+        let moment = moment(in: events, now: now)
+        guard case .upcoming(let event) = moment else { return moment }
+        let horizonEnd = now.addingTimeInterval(TimeInterval(max(0, lookAheadHours)) * 3_600)
+        return event.start <= horizonEnd ? moment : .none
+    }
+
+    static func eventQueryEnd(now: Date, agendaEnd: Date, lookAheadHours: Int) -> Date {
+        let horizonEnd = now.addingTimeInterval(TimeInterval(max(0, lookAheadHours)) * 3_600)
+        // The status item may be hidden; cache through the next day-change refresh, including DST transitions.
+        let refreshBufferEnd = horizonEnd.addingTimeInterval(26 * 3_600)
+        return max(agendaEnd, refreshBufferEnd)
+    }
+
     static func countdown(for moment: EventMoment, now: Date, language: AppLanguage = .korean) -> String {
         let localizer = CalabelLocalizer(language)
         switch moment {

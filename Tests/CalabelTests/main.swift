@@ -31,6 +31,31 @@ struct AgendaLogicChecks {
         expect(AgendaLogic.moment(in: [sameTimeB, sameTimeA], now: now) == .upcoming(sameTimeA), "same-start tie breaks by identifier")
         expect(AgendaLogic.moment(in: [allDay], now: now) == .none, "all-day does not drive countdown")
         expect(AgendaLogic.moment(in: [], now: now) == .none, "empty event list has no moment")
+        let withinLookAhead = item("within-look-ahead", start: 43_200, end: 46_800)
+        let beyondLookAhead = item("beyond-look-ahead", start: 43_201, end: 46_800)
+        expect(
+            AgendaLogic.statusMoment(in: [withinLookAhead], now: now, lookAheadHours: 12) == .upcoming(withinLookAhead),
+            "status includes an upcoming event exactly at its horizon"
+        )
+        expect(
+            AgendaLogic.statusMoment(in: [beyondLookAhead], now: now, lookAheadHours: 12) == .none,
+            "status hides an event just beyond its horizon"
+        )
+        expect(
+            AgendaLogic.statusMoment(in: [item("far-current", start: -60, end: 100_000)], now: now, lookAheadHours: 1) ==
+                .inProgress(item("far-current", start: -60, end: 100_000)),
+            "ongoing event remains visible regardless of its end time"
+        )
+        expect(
+            AgendaLogic.statusMoment(in: [item("all-day-far", start: 60, end: 90_000, allDay: true)], now: now, lookAheadHours: 12) == .none,
+            "all-day event does not make status visible"
+        )
+        let agendaEnd = now.addingTimeInterval(7 * 86_400)
+        expect(
+            AgendaLogic.eventQueryEnd(now: now, agendaEnd: agendaEnd, lookAheadHours: 168) ==
+                now.addingTimeInterval((168 + 26) * 3_600),
+            "event fetch extends beyond the maximum status horizon until the daily refresh"
+        )
         expect(AgendaLogic.countdown(for: .upcoming(item(start: 30)), now: now) == "1분 후", "positive sub-minute duration rounds up")
         expect(AgendaLogic.countdown(for: .upcoming(item(start: 18_540)), now: now) == "5시간 9분 후", "hour and minute label")
         expect(AgendaLogic.countdown(for: .inProgress(item()), now: now) == "1시간 남음", "ongoing label")
@@ -54,24 +79,34 @@ struct AgendaLogicChecks {
         expect(preferences.menuBarFontSize == 12, "menu bar font size defaults to 12 points")
         expect(preferences.markerTextSpacing == 4, "marker spacing defaults to 4 points")
         expect(preferences.markerThickness == 3, "marker thickness defaults to 3 points")
+        expect(preferences.lookAheadHours == 12, "status look-ahead defaults to 12 hours")
+        expect(!preferences.hasShownStartupSettings, "startup Settings presentation starts unshown")
         expect(preferences.language == .system, "language defaults to system")
         preferences.menuBarFontSize = 16
         preferences.markerTextSpacing = 9
         preferences.markerThickness = 6
+        preferences.lookAheadHours = 48
+        preferences.hasShownStartupSettings = true
         preferences.language = .english
         var restoredPreferences = CalendarPreferences(defaults: defaults)
         expect(restoredPreferences.menuBarFontSize == 16, "menu bar font size persists")
         expect(restoredPreferences.markerTextSpacing == 9, "marker spacing persists")
         expect(restoredPreferences.markerThickness == 6, "marker thickness persists")
+        expect(restoredPreferences.lookAheadHours == 48, "status look-ahead persists")
+        expect(restoredPreferences.hasShownStartupSettings, "startup Settings presentation is remembered")
         expect(restoredPreferences.language == .english, "language persists")
         restoredPreferences.menuBarFontSize = 30
         restoredPreferences.markerTextSpacing = -3
         restoredPreferences.markerThickness = 0
+        restoredPreferences.lookAheadHours = 0
         expect(CalendarPreferences(defaults: defaults).menuBarFontSize == 18, "menu bar font size clamps to maximum")
         expect(CalendarPreferences(defaults: defaults).markerTextSpacing == 0, "marker spacing clamps to minimum")
         expect(CalendarPreferences(defaults: defaults).markerThickness == 1, "marker thickness clamps to minimum")
+        expect(CalendarPreferences(defaults: defaults).lookAheadHours == 1, "status look-ahead clamps to minimum")
         restoredPreferences.markerThickness = 30
+        restoredPreferences.lookAheadHours = 200
         expect(CalendarPreferences(defaults: defaults).markerThickness == 8, "marker thickness clamps to maximum")
+        expect(CalendarPreferences(defaults: defaults).lookAheadHours == 168, "status look-ahead clamps to maximum")
         defaults.set(Double.nan, forKey: "menuBarFontSize")
         expect(CalendarPreferences(defaults: defaults).menuBarFontSize == 12, "non-finite stored font size uses default")
         preferences.menuBarFontSize = Double.nan
@@ -99,6 +134,8 @@ struct AgendaLogicChecks {
         expect(localizer.dayHeading(offset: 2, date: testDate, calendar: dateCalendar) == "Oct 22 (Thu)", "English agenda date locale")
         expect(localizer.eventTime(testDate, timeZone: TimeZone(secondsFromGMT: 0)!) == "12:00 AM", "English agenda time locale")
         expect(localizer.text(.today) == "Today" && localizer.text(.tomorrow) == "Tomorrow", "English day headings")
+        expect(localizer.hourCount(1) == "1 hour" && localizer.hourCount(12) == "12 hours", "English look-ahead value uses singular and plural units")
+        expect(CalabelLocalizer(.korean).hourCount(12) == "12시간", "Korean look-ahead value uses compact hour unit")
         expect(localizer.eventTitle("  ") == "Untitled event", "English untitled-event placeholder")
         expect(localizer.text(.allDay) == "All day" && localizer.text(.emptyDay) == "No events", "English agenda empty states")
         expect(localizer.text(.accessDeniedExplanation).contains("System Settings"), "English permission state")

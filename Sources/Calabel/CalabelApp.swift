@@ -23,8 +23,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var subscriptions = Set<AnyCancellable>()
     private var notificationObservers: [NSObjectProtocol] = []
     private var settingsWindowController: SettingsWindowController?
+    private let demo: Bool
 
     init(demo: Bool) {
+        self.demo = demo
         store = CalendarStore(demo: demo)
         super.init()
     }
@@ -42,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         store.$menuBarFontSize.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$markerTextSpacing.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$markerThickness.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
+        store.$lookAheadHours.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$language.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$connected.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$accessDenied.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
@@ -64,7 +67,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             ) { [weak self] in self?.systemLocaleChanged() }
         )
         updateMenu()
-        if CommandLine.arguments.contains("--settings") { openSettings() }
+        if CommandLine.arguments.contains("--settings") {
+            openSettings()
+        } else if !demo && !statusItem.isVisible {
+            var preferences = CalendarPreferences()
+            if !preferences.hasShownStartupSettings {
+                preferences.hasShownStartupSettings = true
+                openSettings()
+            }
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.updateMenu() }
         }
@@ -80,15 +91,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateMenu()
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        openSettings()
+        return true
+    }
+
     private func updateMenu() {
         let now = Date()
         let localizer = CalabelLocalizer(store.resolvedLanguage)
         let moment = AgendaLogic.moment(in: store.events, now: now)
+        let statusMoment = AgendaLogic.statusMoment(in: store.events, now: now, lookAheadHours: store.lookAheadHours)
         menu.removeAllItems()
         let statusText: String
-        switch moment {
+        switch statusMoment {
         case .inProgress(let event): statusText = "\(localizer.eventTitle(event.title)) · \(AgendaLogic.endCountdown(for: event, now: now, language: store.resolvedLanguage))"
-        case .upcoming(let event): statusText = "\(localizer.eventTitle(event.title)) · \(AgendaLogic.countdown(for: moment, now: now, language: store.resolvedLanguage))"
+        case .upcoming(let event): statusText = "\(localizer.eventTitle(event.title)) · \(AgendaLogic.countdown(for: statusMoment, now: now, language: store.resolvedLanguage))"
         case .none: statusText = store.connected ? localizer.text(.noUpcomingEvents) : localizer.text(.connectPrompt)
         }
         let status = NSMenuItem(title: statusText, action: nil, keyEquivalent: "")
@@ -141,12 +158,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         quit.target = self
         menu.addItem(quit)
         let summary: String
-        switch moment {
+        switch statusMoment {
         case .inProgress(let event), .upcoming(let event): summary = "\(String(localizer.eventTitle(event.title).prefix(22))) · \(AgendaLogic.countdown(for: moment, now: now, language: store.resolvedLanguage))"
         case .none: summary = "Calabel"
         }
+        statusItem.isVisible = statusMoment != .none
         if let button = statusItem.button {
-            button.image = statusMarker(moment)
+            button.image = statusMarker(statusMoment)
             button.imagePosition = .imageLeft
             button.imageHugsTitle = true
             button.imageScaling = .scaleProportionallyDown

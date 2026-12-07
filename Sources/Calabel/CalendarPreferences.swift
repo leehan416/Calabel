@@ -6,7 +6,9 @@ struct CalendarPreferences {
     private let menuBarFontSizeKey = "menuBarFontSize"
     private let markerTextSpacingKey = "markerTextSpacing"
     private let markerThicknessKey = "markerThickness"
+    private let lookAheadHoursKey = "lookAheadHours"
     private let languageKey = "appLanguage"
+    private let startupSettingsShownKey = "startupSettingsShown"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -30,6 +32,19 @@ struct CalendarPreferences {
     var markerThickness: Double {
         get { boundedValue(forKey: markerThicknessKey, default: 3, range: 1...8) }
         set { defaults.set(min(max(newValue.isFinite ? newValue : 3, 1), 8), forKey: markerThicknessKey) }
+    }
+
+    var lookAheadHours: Int {
+        get {
+            guard let value = defaults.object(forKey: lookAheadHoursKey) as? NSNumber else { return 12 }
+            return min(max(value.intValue, 1), 168)
+        }
+        set { defaults.set(min(max(newValue, 1), 168), forKey: lookAheadHoursKey) }
+    }
+
+    var hasShownStartupSettings: Bool {
+        get { defaults.bool(forKey: startupSettingsShownKey) }
+        set { defaults.set(newValue, forKey: startupSettingsShownKey) }
     }
 
     var language: AppLanguage {

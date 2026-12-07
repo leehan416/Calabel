@@ -37,6 +37,9 @@ enum AppTextKey {
     case markerSpacingAccessibility
     case markerThickness
     case markerThicknessAccessibility
+    case statusLookAhead
+    case statusLookAheadAccessibility
+    case statusLookAheadExplanation
     case calendarSelection
     case noCalendars
     case connectionHeading
@@ -95,6 +98,12 @@ struct CalabelLocalizer {
         case (.english, .markerThickness): "Marker thickness"
         case (.korean, .markerThicknessAccessibility): "색상 막대 두께"
         case (.english, .markerThicknessAccessibility): "Marker thickness"
+        case (.korean, .statusLookAhead): "일정 표시 범위"
+        case (.english, .statusLookAhead): "Show events within"
+        case (.korean, .statusLookAheadAccessibility): "메뉴 막대에 일정을 표시할 시간 범위"
+        case (.english, .statusLookAheadAccessibility): "Time window for menu bar events"
+        case (.korean, .statusLookAheadExplanation): "진행 중인 일정은 항상 표시합니다. 범위 안에 예정된 일정이 없으면 메뉴 막대에서 숨깁니다. 앱을 다시 열면 설정을 볼 수 있습니다."
+        case (.english, .statusLookAheadExplanation): "Ongoing events always stay visible. The menu bar hides when no event is within this window. Reopen the app to return to Settings."
         case (.korean, .calendarSelection): "표시할 캘린더"
         case (.english, .calendarSelection): "Calendars to show"
         case (.korean, .noCalendars): "선택할 캘린더가 없습니다."
@@ -147,6 +156,11 @@ struct CalabelLocalizer {
         case .korean: "한국어"
         case .english: "English"
         }
+    }
+
+    func hourCount(_ hours: Int) -> String {
+        if language == .korean { return "\(hours)시간" }
+        return "\(hours) \(hours == 1 ? "hour" : "hours")"
     }
 
     func durationLabel(from start: Date, to end: Date) -> String {
