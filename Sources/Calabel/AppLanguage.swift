@@ -61,6 +61,19 @@ enum AppTextKey {
     case today
     case tomorrow
     case untitledEvent
+    case loginItemPromptTitle
+    case loginItemPromptMessage
+    case loginItemRegister
+    case notNow
+    case loginItemApprovalTitle
+    case loginItemApprovalMessage
+    case openLoginItems
+    case loginItemUnavailableTitle
+    case loginItemUnavailableMessage
+    case showInFinder
+    case loginItemFailureTitle
+    case loginItemFailureMessage
+    case retry
 }
 
 struct CalabelLocalizer {
@@ -146,6 +159,32 @@ struct CalabelLocalizer {
         case (.english, .tomorrow): "Tomorrow"
         case (.korean, .untitledEvent): "제목 없는 일정"
         case (.english, .untitledEvent): "Untitled event"
+        case (.korean, .loginItemPromptTitle): "로그인할 때 Calabel 열기"
+        case (.english, .loginItemPromptTitle): "Open Calabel at login?"
+        case (.korean, .loginItemPromptMessage): "Mac에 로그인할 때 Calabel을 자동으로 열 수 있습니다. 로그인 항목에서 언제든지 끌 수 있습니다."
+        case (.english, .loginItemPromptMessage): "Calabel can open automatically when you log in. You can turn this off in Login Items at any time."
+        case (.korean, .loginItemRegister): "로그인 항목에 추가"
+        case (.english, .loginItemRegister): "Add to Login Items"
+        case (.korean, .notNow): "나중에"
+        case (.english, .notNow): "Not now"
+        case (.korean, .loginItemApprovalTitle): "로그인 항목 승인 필요"
+        case (.english, .loginItemApprovalTitle): "Login Item Approval Needed"
+        case (.korean, .loginItemApprovalMessage): "Calabel이 등록되었습니다. 자동 실행을 사용하려면 시스템 설정의 로그인 항목에서 Calabel을 켜 주세요."
+        case (.english, .loginItemApprovalMessage): "Calabel is registered. Turn it on in Login Items in System Settings to start it automatically."
+        case (.korean, .openLoginItems): "로그인 항목 열기"
+        case (.english, .openLoginItems): "Open Login Items"
+        case (.korean, .loginItemUnavailableTitle): "로그인 항목을 사용할 수 없습니다"
+        case (.english, .loginItemUnavailableTitle): "Login Item Unavailable"
+        case (.korean, .loginItemUnavailableMessage): "Calabel을 응용 프로그램 폴더에 넣고 다시 열면 로그인 항목으로 등록할 수 있습니다."
+        case (.english, .loginItemUnavailableMessage): "Move Calabel to Applications and open it there to add it as a login item."
+        case (.korean, .showInFinder): "Finder에서 보기"
+        case (.english, .showInFinder): "Show in Finder"
+        case (.korean, .loginItemFailureTitle): "로그인 항목에 추가하지 못했습니다"
+        case (.english, .loginItemFailureTitle): "Couldn’t Add Login Item"
+        case (.korean, .loginItemFailureMessage): "앱을 응용 프로그램 폴더에 보관했는지 확인한 뒤 다시 시도해 주세요."
+        case (.english, .loginItemFailureMessage): "Keep Calabel in Applications and try again."
+        case (.korean, .retry): "다시 시도"
+        case (.english, .retry): "Try Again"
         case (.system, _): CalabelLocalizer(.english).text(key)
         }
     }

@@ -114,6 +114,28 @@ struct AgendaLogicChecks {
         defaults.set("unknown", forKey: "appLanguage")
         expect(CalendarPreferences(defaults: defaults).language == .system, "invalid stored language falls back to system")
 
+        let loginOfferDomain = "Calabel.LoginItem.Test"
+        let loginOfferDefaults = UserDefaults(suiteName: loginOfferDomain)!
+        loginOfferDefaults.removePersistentDomain(forName: loginOfferDomain)
+        let loginOfferPreferences = LoginItemOfferPreferences(defaults: loginOfferDefaults)
+        expect(!loginOfferPreferences.hasResponded, "login offer starts unanswered")
+        expect(LoginItemOfferPolicy.prompt(status: .notRegistered, hasResponded: false) == .offerRegistration, "unregistered app offers login item once")
+        expect(LoginItemOfferPolicy.prompt(status: .requiresApproval, hasResponded: false) == .approvalRequired, "pending approval directs user to System Settings")
+        expect(LoginItemOfferPolicy.prompt(status: .notFound, hasResponded: false) == .unavailable, "missing service has actionable state")
+        expect(LoginItemOfferPolicy.prompt(status: .enabled, hasResponded: false) == .alreadyEnabled, "already enabled login item is accepted")
+        expect(LoginItemOfferPolicy.prompt(status: .notRegistered, hasResponded: true) == .none, "remembered choice prevents re-offer")
+        expect(!LoginItemOfferPolicy.shouldRemember(choice: .register, outcome: .failed), "registration failure stays retryable")
+        expect(!LoginItemOfferPolicy.shouldRemember(choice: .register, outcome: .notRegistered), "no-op registration stays retryable")
+        expect(LoginItemOfferPolicy.shouldRemember(choice: .register, outcome: .enabled), "successful registration is remembered")
+        expect(LoginItemOfferPolicy.shouldRemember(choice: .register, outcome: .requiresApproval), "approval request is remembered without re-registering")
+        expect(LoginItemOfferPolicy.shouldRemember(choice: .notNow), "explicit decline is remembered")
+        expect(LoginItemOfferPolicy.shouldRemember(choice: .openSystemSettings), "opening approval settings is remembered")
+        loginOfferPreferences.record(.register, outcome: .failed)
+        expect(!LoginItemOfferPreferences(defaults: loginOfferDefaults).hasResponded, "failed attempt does not persist a response")
+        loginOfferPreferences.record(.register, outcome: .enabled)
+        expect(LoginItemOfferPreferences(defaults: loginOfferDefaults).hasResponded, "successful registration persists a response")
+        loginOfferDefaults.removePersistentDomain(forName: loginOfferDomain)
+
         expect(AppLanguage.system.resolved(preferredLanguages: ["ko-KR"]) == .korean, "system Korean preference resolves to Korean")
         expect(AppLanguage.system.resolved(preferredLanguages: ["en-US"]) == .english, "system English preference resolves to English")
         expect(AppLanguage.system.resolved(preferredLanguages: ["fr-FR", "ko-KR"]) == .korean, "system selects first supported preferred language")
@@ -189,6 +211,7 @@ struct AgendaLogicChecks {
         defaults.removePersistentDomain(forName: domain)
         print("PASS: \(checkCount) deterministic checks")
     }
+
     @MainActor
     private static func notificationCallbackRunsOnMainActor() async -> Bool {
         let center = NotificationCenter()

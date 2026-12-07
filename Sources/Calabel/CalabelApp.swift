@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import EventKit
+import ServiceManagement
 
 @main
 @MainActor
@@ -74,6 +75,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if !preferences.hasShownStartupSettings {
                 preferences.hasShownStartupSettings = true
                 openSettings()
+            }
+        }
+        if !demo {
+            Task { @MainActor [weak self] in
+                await Task.yield()
+                self?.presentLoginItemOfferIfNeeded()
             }
         }
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
@@ -211,6 +218,141 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func systemLocaleChanged() {
         store.systemLanguageDidChange()
         updateMenu()
+    }
+
+    private func presentLoginItemOfferIfNeeded() {
+        guard !demo else { return }
+        let service = SMAppService.mainApp
+        let preferences = LoginItemOfferPreferences()
+        let status = loginItemStatus(service.status)
+        let prompt = LoginItemOfferPolicy.prompt(status: status, hasResponded: preferences.hasResponded)
+        let localizer = CalabelLocalizer(store.resolvedLanguage)
+
+        switch prompt {
+        case .none:
+            return
+        case .alreadyEnabled:
+            preferences.record(.register, outcome: .enabled)
+        case .offerRegistration:
+            let response = presentAlert(
+                title: localizer.text(.loginItemPromptTitle),
+                message: localizer.text(.loginItemPromptMessage),
+                buttons: [localizer.text(.loginItemRegister), localizer.text(.notNow)]
+            )
+            if response == .alertFirstButtonReturn {
+                registerAtLogin(service: service, preferences: preferences, localizer: localizer)
+            } else {
+                preferences.record(.notNow)
+            }
+        case .approvalRequired:
+            presentApprovalInstructions(preferences: preferences, localizer: localizer)
+        case .unavailable:
+            presentUnavailableInstructions(localizer: localizer)
+        }
+    }
+
+    private func registerAtLogin(
+        service: SMAppService,
+        preferences: LoginItemOfferPreferences,
+        localizer: CalabelLocalizer
+    ) {
+        while true {
+            do {
+                try service.register()
+            } catch {
+                switch loginItemStatus(service.status) {
+                case .enabled:
+                    preferences.record(.register, outcome: .enabled)
+                    return
+                case .requiresApproval:
+                    preferences.record(.register, outcome: .requiresApproval)
+                    presentApprovalInstructions(preferences: preferences, localizer: localizer)
+                    return
+                case .notFound:
+                    presentUnavailableInstructions(localizer: localizer)
+                    return
+                case .notRegistered:
+                    if shouldRetryLoginRegistration(localizer: localizer) { continue }
+                    return
+                }
+            }
+
+            switch loginItemStatus(service.status) {
+            case .enabled:
+                preferences.record(.register, outcome: .enabled)
+            case .requiresApproval:
+                preferences.record(.register, outcome: .requiresApproval)
+                presentApprovalInstructions(preferences: preferences, localizer: localizer)
+            case .notFound:
+                presentUnavailableInstructions(localizer: localizer)
+            case .notRegistered:
+                if shouldRetryLoginRegistration(localizer: localizer) { continue }
+            }
+            return
+        }
+    }
+
+    private func shouldRetryLoginRegistration(localizer: CalabelLocalizer) -> Bool {
+        presentAlert(
+            title: localizer.text(.loginItemFailureTitle),
+            message: localizer.text(.loginItemFailureMessage),
+            buttons: [localizer.text(.retry), localizer.text(.notNow)]
+        ) == .alertFirstButtonReturn
+    }
+
+    private func presentApprovalInstructions(
+        preferences: LoginItemOfferPreferences,
+        localizer: CalabelLocalizer
+    ) {
+        let response = presentAlert(
+            title: localizer.text(.loginItemApprovalTitle),
+            message: localizer.text(.loginItemApprovalMessage),
+            buttons: [localizer.text(.openLoginItems), localizer.text(.notNow)]
+        )
+        if response == .alertFirstButtonReturn {
+            SMAppService.openSystemSettingsLoginItems()
+            preferences.record(.openSystemSettings)
+        } else {
+            preferences.record(.notNow)
+        }
+    }
+
+    private func presentUnavailableInstructions(
+        localizer: CalabelLocalizer
+    ) {
+        let response = presentAlert(
+            title: localizer.text(.loginItemUnavailableTitle),
+            message: localizer.text(.loginItemUnavailableMessage),
+            buttons: [localizer.text(.showInFinder), localizer.text(.notNow)]
+        )
+        if response == .alertFirstButtonReturn {
+            NSWorkspace.shared.selectFile(
+                Bundle.main.bundleURL.path,
+                inFileViewerRootedAtPath: Bundle.main.bundleURL.deletingLastPathComponent().path
+            )
+        }
+    }
+
+    private func presentAlert(title: String, message: String, buttons: [String]) -> NSApplication.ModalResponse {
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = title
+        alert.informativeText = message
+        for button in buttons {
+            alert.addButton(withTitle: button)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal()
+    }
+
+    private func loginItemStatus(_ status: SMAppService.Status) -> LoginItemServiceStatus {
+        switch status {
+        case .notRegistered: .notRegistered
+        case .enabled: .enabled
+        case .requiresApproval: .requiresApproval
+        case .notFound: .notFound
+        @unknown default: .notFound
+        }
     }
 
     private func statusMarker(_ moment: EventMoment) -> NSImage? {
