@@ -7,6 +7,9 @@ struct CalendarPreferences {
     private let markerTextSpacingKey = "markerTextSpacing"
     private let markerThicknessKey = "markerThickness"
     private let lookAheadHoursKey = "lookAheadHours"
+    private let menuBarTitleLengthKey = "menuBarTitleLength"
+    private let showTitleEllipsisKey = "showTitleEllipsis"
+    private let shrinkTitleForCountdownKey = "shrinkTitleForCountdown"
     private let languageKey = "appLanguage"
     private let startupSettingsShownKey = "startupSettingsShown"
 
@@ -40,6 +43,24 @@ struct CalendarPreferences {
             return min(max(value.intValue, 1), 168)
         }
         set { defaults.set(min(max(newValue, 1), 168), forKey: lookAheadHoursKey) }
+    }
+
+    var menuBarTitleLength: Int {
+        get {
+            guard let value = defaults.object(forKey: menuBarTitleLengthKey) as? NSNumber else { return 22 }
+            return min(max(value.intValue, 5), 60)
+        }
+        set { defaults.set(min(max(newValue, 5), 60), forKey: menuBarTitleLengthKey) }
+    }
+
+    var showTitleEllipsis: Bool {
+        get { defaults.object(forKey: showTitleEllipsisKey) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: showTitleEllipsisKey) }
+    }
+
+    var shrinkTitleForCountdown: Bool {
+        get { defaults.bool(forKey: shrinkTitleForCountdownKey) }
+        set { defaults.set(newValue, forKey: shrinkTitleForCountdownKey) }
     }
 
     var hasShownStartupSettings: Bool {

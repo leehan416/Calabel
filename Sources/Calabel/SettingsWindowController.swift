@@ -76,6 +76,19 @@ private struct CalendarSettingsView: View {
                     accessibilityLabel: localizer.text(.markerThicknessAccessibility)
                 )
                 HStack(spacing: 10) {
+                    Text(localizer.text(.titleLength))
+                        .frame(width: 150, alignment: .leading)
+                    Stepper(value: $store.menuBarTitleLength, in: 5...60) {
+                        Text(localizer.characterCount(store.menuBarTitleLength))
+                            .monospacedDigit()
+                    }
+                    .accessibilityLabel(localizer.text(.titleLengthAccessibility))
+                }
+                Toggle(localizer.text(.titleEllipsis), isOn: $store.showTitleEllipsis)
+                    .toggleStyle(.checkbox)
+                Toggle(localizer.text(.shrinkTitle), isOn: $store.shrinkTitleForCountdown)
+                    .toggleStyle(.checkbox)
+                HStack(spacing: 10) {
                     Text(localizer.text(.statusLookAhead))
                         .frame(width: 150, alignment: .leading)
                     Stepper(value: $store.lookAheadHours, in: 1...168) {

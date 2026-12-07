@@ -46,6 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         store.$markerTextSpacing.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$markerThickness.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$lookAheadHours.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
+        store.$menuBarTitleLength.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
+        store.$showTitleEllipsis.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
+        store.$shrinkTitleForCountdown.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$language.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$connected.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$accessDenied.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
@@ -164,9 +167,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let quit = NSMenuItem(title: localizer.text(.quit), action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
+        let statusFont = NSFont.systemFont(ofSize: store.menuBarFontSize, weight: .medium)
         let summary: String
         switch statusMoment {
-        case .inProgress(let event), .upcoming(let event): summary = "\(String(localizer.eventTitle(event.title).prefix(22))) · \(AgendaLogic.countdown(for: moment, now: now, language: store.resolvedLanguage))"
+        case .inProgress(let event), .upcoming(let event):
+            summary = AgendaLogic.statusTitle(
+                localizer.eventTitle(event.title),
+                maxLength: store.menuBarTitleLength,
+                showEllipsis: store.showTitleEllipsis,
+                countdown: AgendaLogic.countdown(for: moment, now: now, language: store.resolvedLanguage),
+                referenceCountdown: store.shrinkTitleForCountdown ? localizer.referenceCountdown : nil,
+                width: { ($0 as NSString).size(withAttributes: [.font: statusFont]).width }
+            )
         case .none: summary = "Calabel"
         }
         statusItem.isVisible = statusMoment != .none
@@ -176,7 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             button.imageHugsTitle = true
             button.imageScaling = .scaleProportionallyDown
             button.title = summary
-            button.font = .systemFont(ofSize: store.menuBarFontSize, weight: .medium)
+            button.font = statusFont
             button.toolTip = statusText
             button.setAccessibilityLabel(statusText)
         }

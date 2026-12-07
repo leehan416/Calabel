@@ -84,6 +84,27 @@ enum AgendaLogic {
         }
     }
 
+    /// With a reference countdown, shortens the title so a longer countdown does not widen the result.
+    /// Keeps at least five title characters, so very short titles can still grow.
+    static func statusTitle(
+        _ title: String, maxLength: Int, showEllipsis: Bool, countdown: String, referenceCountdown: String?,
+        width: (String) -> Double
+    ) -> String {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Counts Characters, so one Hangul syllable is one character; the ellipsis is not counted.
+        func label(_ length: Int, _ countdown: String) -> String {
+            guard title.count > length else { return "\(title) · \(countdown)" }
+            let cut = title.prefix(length).trimmingCharacters(in: .whitespacesAndNewlines)
+            return "\(cut)\(showEllipsis ? "…" : "") · \(countdown)"
+        }
+        var length = min(title.count, maxLength)
+        if let referenceCountdown {
+            let limit = width(label(length, referenceCountdown))
+            while length > 5, width(label(length, countdown)) > limit { length -= 1 }
+        }
+        return label(length, countdown)
+    }
+
     static func endCountdown(for event: CalendarItem, now: Date, language: AppLanguage = .korean) -> String {
         CalabelLocalizer(language).endCountdown(from: now, to: event.end)
     }

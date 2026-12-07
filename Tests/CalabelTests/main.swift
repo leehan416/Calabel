@@ -61,6 +61,29 @@ struct AgendaLogicChecks {
         expect(AgendaLogic.countdown(for: .inProgress(item()), now: now) == "1시간 남음", "ongoing label")
         expect(AgendaLogic.countdown(for: .none, now: now) == "일정 없음", "empty label")
 
+        let reference = CalabelLocalizer(.korean).referenceCountdown
+        expect(reference == "2시간 후", "reference countdown is a whole-hour label")
+        func statusTitle(_ title: String, _ countdown: String, reference: String?, ellipsis: Bool = false) -> String {
+            AgendaLogic.statusTitle(title, maxLength: 10, showEllipsis: ellipsis, countdown: countdown, referenceCountdown: reference, width: { Double($0.count) })
+        }
+        expect(statusTitle("abcdefghijkl", "1시간 59분 후", reference: nil) == "abcdefghij · 1시간 59분 후", "title only obeys its maximum when shrinking is off")
+        expect(statusTitle("abcdefghijkl", "2시간 후", reference: reference) == "abcdefghij · 2시간 후", "reference countdown keeps the full title")
+        expect(statusTitle("abcdefghijkl", "1시간 59분 후", reference: reference) == "abcdef · 1시간 59분 후", "longer countdown takes its width from the title")
+        expect(statusTitle("abcdef", "1시간 59분 후", reference: reference) == "abcde · 1시간 59분 후", "shrinking keeps five title characters")
+        expect(statusTitle("회의", "1시간 59분 후", reference: reference) == "회의 · 1시간 59분 후", "short title is never shortened")
+        let korean = "가나다라마바사아자차카타"
+        expect(statusTitle(korean, "2시간 후", reference: nil) == "가나다라마바사아자차 · 2시간 후", "Hangul syllables count as one character each")
+        expect(statusTitle(korean, "2시간 후", reference: nil, ellipsis: true) == "가나다라마바사아자차… · 2시간 후", "ellipsis follows the full character count")
+        expect(
+            statusTitle(korean.decomposedStringWithCanonicalMapping, "2시간 후", reference: nil) == "가나다라마바사아자차 · 2시간 후",
+            "decomposed Hangul counts whole syllables"
+        )
+        expect(statusTitle("각닭밖 QA 👨‍👩‍👧회의실 예약", "2시간 후", reference: nil) == "각닭밖 QA 👨‍👩‍👧회의 · 2시간 후", "mixed Hangul, Latin, spaces, and emoji count visible characters")
+        expect(statusTitle("가나다라마바사아자차", "2시간 후", reference: nil, ellipsis: true) == "가나다라마바사아자차 · 2시간 후", "title at its maximum has no ellipsis")
+        expect(statusTitle("가나다라마바사아자 차카", "2시간 후", reference: nil, ellipsis: true) == "가나다라마바사아자… · 2시간 후", "no space remains before the ellipsis")
+        expect(statusTitle("  회의\n", "2시간 후", reference: nil, ellipsis: true) == "회의 · 2시간 후", "surrounding whitespace is not counted")
+        expect(statusTitle(korean, "1시간 59분 후", reference: reference, ellipsis: true) == "가나다라마바… · 1시간 59분 후", "shrinking accounts for the ellipsis")
+
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let days = AgendaLogic.agendaDays(from: now, calendar: calendar)
@@ -80,12 +103,18 @@ struct AgendaLogicChecks {
         expect(preferences.markerTextSpacing == 4, "marker spacing defaults to 4 points")
         expect(preferences.markerThickness == 3, "marker thickness defaults to 3 points")
         expect(preferences.lookAheadHours == 12, "status look-ahead defaults to 12 hours")
+        expect(preferences.menuBarTitleLength == 22, "title length defaults to 22 characters")
+        expect(!preferences.shrinkTitleForCountdown, "title shrinking defaults to off")
+        expect(preferences.showTitleEllipsis, "title ellipsis defaults to on")
         expect(!preferences.hasShownStartupSettings, "startup Settings presentation starts unshown")
         expect(preferences.language == .system, "language defaults to system")
         preferences.menuBarFontSize = 16
         preferences.markerTextSpacing = 9
         preferences.markerThickness = 6
         preferences.lookAheadHours = 48
+        preferences.menuBarTitleLength = 40
+        preferences.shrinkTitleForCountdown = true
+        preferences.showTitleEllipsis = false
         preferences.hasShownStartupSettings = true
         preferences.language = .english
         var restoredPreferences = CalendarPreferences(defaults: defaults)
@@ -93,20 +122,27 @@ struct AgendaLogicChecks {
         expect(restoredPreferences.markerTextSpacing == 9, "marker spacing persists")
         expect(restoredPreferences.markerThickness == 6, "marker thickness persists")
         expect(restoredPreferences.lookAheadHours == 48, "status look-ahead persists")
+        expect(restoredPreferences.menuBarTitleLength == 40, "title length persists")
+        expect(restoredPreferences.shrinkTitleForCountdown, "title shrinking persists")
+        expect(!restoredPreferences.showTitleEllipsis, "title ellipsis persists")
         expect(restoredPreferences.hasShownStartupSettings, "startup Settings presentation is remembered")
         expect(restoredPreferences.language == .english, "language persists")
         restoredPreferences.menuBarFontSize = 30
         restoredPreferences.markerTextSpacing = -3
         restoredPreferences.markerThickness = 0
         restoredPreferences.lookAheadHours = 0
+        restoredPreferences.menuBarTitleLength = 0
         expect(CalendarPreferences(defaults: defaults).menuBarFontSize == 18, "menu bar font size clamps to maximum")
         expect(CalendarPreferences(defaults: defaults).markerTextSpacing == 0, "marker spacing clamps to minimum")
         expect(CalendarPreferences(defaults: defaults).markerThickness == 1, "marker thickness clamps to minimum")
         expect(CalendarPreferences(defaults: defaults).lookAheadHours == 1, "status look-ahead clamps to minimum")
+        expect(CalendarPreferences(defaults: defaults).menuBarTitleLength == 5, "title length clamps to minimum")
         restoredPreferences.markerThickness = 30
         restoredPreferences.lookAheadHours = 200
+        restoredPreferences.menuBarTitleLength = 200
         expect(CalendarPreferences(defaults: defaults).markerThickness == 8, "marker thickness clamps to maximum")
         expect(CalendarPreferences(defaults: defaults).lookAheadHours == 168, "status look-ahead clamps to maximum")
+        expect(CalendarPreferences(defaults: defaults).menuBarTitleLength == 60, "title length clamps to maximum")
         defaults.set(Double.nan, forKey: "menuBarFontSize")
         expect(CalendarPreferences(defaults: defaults).menuBarFontSize == 12, "non-finite stored font size uses default")
         preferences.menuBarFontSize = Double.nan

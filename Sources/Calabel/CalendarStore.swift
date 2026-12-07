@@ -26,6 +26,15 @@ final class CalendarStore: ObservableObject {
     @Published var lookAheadHours = 12 {
         didSet { preferences.lookAheadHours = lookAheadHours; refresh() }
     }
+    @Published var menuBarTitleLength = 22 {
+        didSet { preferences.menuBarTitleLength = menuBarTitleLength }
+    }
+    @Published var showTitleEllipsis = true {
+        didSet { preferences.showTitleEllipsis = showTitleEllipsis }
+    }
+    @Published var shrinkTitleForCountdown = false {
+        didSet { preferences.shrinkTitleForCountdown = shrinkTitleForCountdown }
+    }
     @Published var language: AppLanguage {
         didSet { preferences.language = language }
     }
@@ -45,6 +54,9 @@ final class CalendarStore: ObservableObject {
         self.markerTextSpacing = preferences.markerTextSpacing
         self.markerThickness = preferences.markerThickness
         self.lookAheadHours = preferences.lookAheadHours
+        self.menuBarTitleLength = preferences.menuBarTitleLength
+        self.showTitleEllipsis = preferences.showTitleEllipsis
+        self.shrinkTitleForCountdown = preferences.shrinkTitleForCountdown
         self.language = preferences.language
         if demo {
             connected = true

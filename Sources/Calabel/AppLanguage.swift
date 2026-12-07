@@ -37,6 +37,10 @@ enum AppTextKey {
     case markerSpacingAccessibility
     case markerThickness
     case markerThicknessAccessibility
+    case titleLength
+    case titleLengthAccessibility
+    case titleEllipsis
+    case shrinkTitle
     case statusLookAhead
     case statusLookAheadAccessibility
     case statusLookAheadExplanation
@@ -111,6 +115,14 @@ struct CalabelLocalizer {
         case (.english, .markerThickness): "Marker thickness"
         case (.korean, .markerThicknessAccessibility): "색상 막대 두께"
         case (.english, .markerThicknessAccessibility): "Marker thickness"
+        case (.korean, .titleLength): "제목 최대 길이"
+        case (.english, .titleLength): "Maximum title length"
+        case (.korean, .titleLengthAccessibility): "메뉴 막대 일정 제목의 최대 글자 수"
+        case (.english, .titleLengthAccessibility): "Maximum characters in the menu bar event title"
+        case (.korean, .titleEllipsis): "잘린 제목 끝에 … 표시"
+        case (.english, .titleEllipsis): "Show … after a shortened title"
+        case (.korean, .shrinkTitle): "남은 시간이 길어지면 제목 줄이기"
+        case (.english, .shrinkTitle): "Shorten title when the countdown gets longer"
         case (.korean, .statusLookAhead): "일정 표시 범위"
         case (.english, .statusLookAhead): "Show events within"
         case (.korean, .statusLookAheadAccessibility): "메뉴 막대에 일정을 표시할 시간 범위"
@@ -197,6 +209,10 @@ struct CalabelLocalizer {
         }
     }
 
+    func characterCount(_ count: Int) -> String {
+        language == .korean ? "\(count)자" : "\(count) characters"
+    }
+
     func hourCount(_ hours: Int) -> String {
         if language == .korean { return "\(hours)시간" }
         return "\(hours) \(hours == 1 ? "hour" : "hours")"
@@ -220,6 +236,11 @@ struct CalabelLocalizer {
     func upcomingCountdown(from now: Date, to start: Date) -> String {
         let duration = durationLabel(from: now, to: start)
         return language == .korean ? "\(duration) 후" : "in \(duration)"
+    }
+
+    /// Whole-hour label ("2시간 후") that sets the steady menu bar width; fixed dates keep it exact.
+    var referenceCountdown: String {
+        upcomingCountdown(from: Date(timeIntervalSinceReferenceDate: 0), to: Date(timeIntervalSinceReferenceDate: 7_200))
     }
 
     func remainingCountdown(from now: Date, to end: Date) -> String {
