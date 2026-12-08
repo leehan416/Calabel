@@ -61,8 +61,25 @@ struct AgendaLogicChecks {
         expect(AgendaLogic.countdown(for: .inProgress(item()), now: now) == "1시간 남음", "ongoing label")
         expect(AgendaLogic.countdown(for: .none, now: now) == "일정 없음", "empty label")
 
-        let reference = CalabelLocalizer(.korean).referenceCountdown
+        let reference = CalabelLocalizer(.korean).referenceCountdown(.standard)
         expect(reference == "2시간 후", "reference countdown is a whole-hour label")
+        expect(CalabelLocalizer(.korean).referenceCountdown(.timer) == "2:00", "timer reference countdown")
+
+        let ko = CalabelLocalizer(.korean), en = CalabelLocalizer(.english)
+        func offset(_ seconds: TimeInterval) -> Date { now.addingTimeInterval(seconds) }
+        expect(ko.countdown(.standard, ongoing: false, from: now, to: offset(5_400)) == "1시간 30분 후", "Korean standard style")
+        expect(ko.countdown(.abbreviated, ongoing: false, from: now, to: offset(5_400)) == "1h 30m", "Korean abbreviated upcoming")
+        expect(ko.countdown(.abbreviated, ongoing: true, from: now, to: offset(5_400)) == "1h 30m 남음", "Korean abbreviated ongoing")
+        expect(ko.countdown(.timer, ongoing: false, from: now, to: offset(5_400)) == "1:30", "timer upcoming")
+        expect(ko.countdown(.timer, ongoing: true, from: now, to: offset(5_400)) == "1:30 남음", "Korean timer ongoing")
+        expect(en.countdown(.timer, ongoing: true, from: now, to: offset(5_400)) == "1:30 left", "English timer ongoing")
+        expect(ko.countdown(.timer, ongoing: false, from: now, to: offset(2_700)) == "0:45", "timer under an hour")
+        expect(ko.countdown(.timer, ongoing: false, from: now, to: offset(36_300)) == "10:05", "timer pads minutes")
+        expect(ko.countdown(.timer, ongoing: false, from: now, to: offset(30)) == "0:01", "timer rounds a sub-minute span up")
+        expect(en.countdown(.abbreviated, ongoing: false, from: now, to: offset(5_400)) == "in 1h 30m", "English falls back to standard")
+        expect(CountdownStyle.options(for: .english) == [.standard, .timer], "English offers standard and timer")
+        expect(CountdownStyle.options(for: .korean) == [.standard, .abbreviated, .timer], "Korean offers all styles")
+        expect(AgendaLogic.countdown(for: .inProgress(item()), now: now, style: .timer) == "1:00 남음", "agenda countdown uses the style")
         func statusTitle(_ title: String, _ countdown: String, reference: String?, ellipsis: Bool = false) -> String {
             AgendaLogic.statusTitle(title, maxLength: 10, showEllipsis: ellipsis, countdown: countdown, referenceCountdown: reference, width: { Double($0.count) })
         }
@@ -106,6 +123,8 @@ struct AgendaLogicChecks {
         expect(preferences.menuBarTitleLength == 22, "title length defaults to 22 characters")
         expect(!preferences.shrinkTitleForCountdown, "title shrinking defaults to off")
         expect(preferences.showTitleEllipsis, "title ellipsis defaults to on")
+        expect(preferences.countdownStyle == .standard, "countdown style defaults to standard")
+        expect(!preferences.hideMenuBarTitle, "menu bar title is shown by default")
         expect(!preferences.hasShownStartupSettings, "startup Settings presentation starts unshown")
         expect(preferences.language == .system, "language defaults to system")
         preferences.menuBarFontSize = 16
@@ -115,6 +134,8 @@ struct AgendaLogicChecks {
         preferences.menuBarTitleLength = 40
         preferences.shrinkTitleForCountdown = true
         preferences.showTitleEllipsis = false
+        preferences.countdownStyle = .timer
+        preferences.hideMenuBarTitle = true
         preferences.hasShownStartupSettings = true
         preferences.language = .english
         var restoredPreferences = CalendarPreferences(defaults: defaults)
@@ -125,6 +146,8 @@ struct AgendaLogicChecks {
         expect(restoredPreferences.menuBarTitleLength == 40, "title length persists")
         expect(restoredPreferences.shrinkTitleForCountdown, "title shrinking persists")
         expect(!restoredPreferences.showTitleEllipsis, "title ellipsis persists")
+        expect(restoredPreferences.countdownStyle == .timer, "countdown style persists")
+        expect(restoredPreferences.hideMenuBarTitle, "hidden menu bar title persists")
         expect(restoredPreferences.hasShownStartupSettings, "startup Settings presentation is remembered")
         expect(restoredPreferences.language == .english, "language persists")
         restoredPreferences.menuBarFontSize = 30
@@ -149,6 +172,8 @@ struct AgendaLogicChecks {
         expect(CalendarPreferences(defaults: defaults).menuBarFontSize == 12, "non-finite font size writes the default")
         defaults.set("unknown", forKey: "appLanguage")
         expect(CalendarPreferences(defaults: defaults).language == .system, "invalid stored language falls back to system")
+        defaults.set("unknown", forKey: "countdownStyle")
+        expect(CalendarPreferences(defaults: defaults).countdownStyle == .standard, "invalid stored countdown style falls back to standard")
 
         let loginOfferDomain = "Calabel.LoginItem.Test"
         let loginOfferDefaults = UserDefaults(suiteName: loginOfferDomain)!

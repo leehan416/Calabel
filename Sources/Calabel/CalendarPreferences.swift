@@ -10,6 +10,8 @@ struct CalendarPreferences {
     private let menuBarTitleLengthKey = "menuBarTitleLength"
     private let showTitleEllipsisKey = "showTitleEllipsis"
     private let shrinkTitleForCountdownKey = "shrinkTitleForCountdown"
+    private let countdownStyleKey = "countdownStyle"
+    private let hideMenuBarTitleKey = "hideMenuBarTitle"
     private let languageKey = "appLanguage"
     private let startupSettingsShownKey = "startupSettingsShown"
 
@@ -61,6 +63,16 @@ struct CalendarPreferences {
     var shrinkTitleForCountdown: Bool {
         get { defaults.bool(forKey: shrinkTitleForCountdownKey) }
         set { defaults.set(newValue, forKey: shrinkTitleForCountdownKey) }
+    }
+
+    var countdownStyle: CountdownStyle {
+        get { defaults.string(forKey: countdownStyleKey).flatMap(CountdownStyle.init(rawValue:)) ?? .standard }
+        set { defaults.set(newValue.rawValue, forKey: countdownStyleKey) }
+    }
+
+    var hideMenuBarTitle: Bool {
+        get { defaults.bool(forKey: hideMenuBarTitleKey) }
+        set { defaults.set(newValue, forKey: hideMenuBarTitleKey) }
     }
 
     var hasShownStartupSettings: Bool {

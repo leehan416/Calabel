@@ -24,6 +24,22 @@ enum AppLanguage: String, CaseIterable {
     }
 }
 
+/// How the menu bar countdown is written. English standard labels ("in 1h 30m") are already
+/// abbreviated, so English offers only standard and timer.
+enum CountdownStyle: String, CaseIterable {
+    case standard
+    case abbreviated
+    case timer
+
+    static func options(for language: AppLanguage) -> [CountdownStyle] {
+        language.resolved() == .english ? [.standard, .timer] : allCases
+    }
+
+    func resolved(for language: AppLanguage) -> CountdownStyle {
+        Self.options(for: language).contains(self) ? self : .standard
+    }
+}
+
 enum AppTextKey {
     case settingsTitle
     case menuBarSection
@@ -41,6 +57,8 @@ enum AppTextKey {
     case titleLengthAccessibility
     case titleEllipsis
     case shrinkTitle
+    case countdownStyle
+    case hideMenuBarTitle
     case statusLookAhead
     case statusLookAheadAccessibility
     case statusLookAheadExplanation
@@ -123,6 +141,10 @@ struct CalabelLocalizer {
         case (.english, .titleEllipsis): "Show … after a shortened title"
         case (.korean, .shrinkTitle): "남은 시간이 길어지면 제목 줄이기"
         case (.english, .shrinkTitle): "Shorten title when the countdown gets longer"
+        case (.korean, .countdownStyle): "시간 표기"
+        case (.english, .countdownStyle): "Countdown style"
+        case (.korean, .hideMenuBarTitle): "메뉴 막대에 제목 숨기기"
+        case (.english, .hideMenuBarTitle): "Hide title in the menu bar"
         case (.korean, .statusLookAhead): "일정 표시 범위"
         case (.english, .statusLookAhead): "Show events within"
         case (.korean, .statusLookAheadAccessibility): "메뉴 막대에 일정을 표시할 시간 범위"
@@ -218,9 +240,41 @@ struct CalabelLocalizer {
         return "\(hours) \(hours == 1 ? "hour" : "hours")"
     }
 
-    func durationLabel(from start: Date, to end: Date) -> String {
+    /// Whole seconds between two instants; a positive span under a minute counts as one minute.
+    private func countdownSeconds(from start: Date, to end: Date) -> Int {
         let interval = max(0, end.timeIntervalSince(start))
-        let seconds = interval > 0 && interval < 60 ? 60 : Int(interval)
+        return interval > 0 && interval < 60 ? 60 : Int(interval)
+    }
+
+    func countdownStyleName(_ style: CountdownStyle) -> String {
+        return switch (language, style) {
+        case (.korean, .standard): "기본 (1시간 30분 후)"
+        case (.korean, .abbreviated): "영문 축약 (1h 30m)"
+        case (.korean, .timer): "타이머 (1:30)"
+        case (_, .standard): "Standard (in 1h 30m)"
+        case (_, .abbreviated): "Abbreviated (1h 30m)"
+        case (_, .timer): "Timer (1:30)"
+        }
+    }
+
+    /// Menu bar countdown in the chosen style; upcoming events show only the duration in short styles.
+    func countdown(_ style: CountdownStyle, ongoing: Bool, from now: Date, to target: Date) -> String {
+        let short: String
+        switch style.resolved(for: language) {
+        case .standard:
+            return ongoing ? remainingCountdown(from: now, to: target) : upcomingCountdown(from: now, to: target)
+        case .abbreviated:
+            short = CalabelLocalizer(.english).durationLabel(from: now, to: target)
+        case .timer:
+            let seconds = countdownSeconds(from: now, to: target)
+            short = "\(seconds / 3_600):\(String(format: "%02d", (seconds % 3_600) / 60))"
+        }
+        guard ongoing else { return short }
+        return language == .korean ? "\(short) 남음" : "\(short) left"
+    }
+
+    func durationLabel(from start: Date, to end: Date) -> String {
+        let seconds = countdownSeconds(from: start, to: end)
         let hours = seconds / 3_600
         let minutes = (seconds % 3_600) / 60
         if language == .korean {
@@ -238,9 +292,9 @@ struct CalabelLocalizer {
         return language == .korean ? "\(duration) 후" : "in \(duration)"
     }
 
-    /// Whole-hour label ("2시간 후") that sets the steady menu bar width; fixed dates keep it exact.
-    var referenceCountdown: String {
-        upcomingCountdown(from: Date(timeIntervalSinceReferenceDate: 0), to: Date(timeIntervalSinceReferenceDate: 7_200))
+    /// Two-hour upcoming label ("2시간 후", "2:00") that sets the steady menu bar width; fixed dates keep it exact.
+    func referenceCountdown(_ style: CountdownStyle) -> String {
+        countdown(style, ongoing: false, from: Date(timeIntervalSinceReferenceDate: 0), to: Date(timeIntervalSinceReferenceDate: 7_200))
     }
 
     func remainingCountdown(from now: Date, to end: Date) -> String {

@@ -72,15 +72,17 @@ enum AgendaLogic {
         return max(agendaEnd, refreshBufferEnd)
     }
 
-    static func countdown(for moment: EventMoment, now: Date, language: AppLanguage = .korean) -> String {
+    static func countdown(
+        for moment: EventMoment, now: Date, language: AppLanguage = .korean, style: CountdownStyle = .standard
+    ) -> String {
         let localizer = CalabelLocalizer(language)
         switch moment {
         case .none:
             return localizer.text(.emptyCountdown)
         case .inProgress(let event):
-            return localizer.remainingCountdown(from: now, to: event.end)
+            return localizer.countdown(style, ongoing: true, from: now, to: event.end)
         case .upcoming(let event):
-            return localizer.upcomingCountdown(from: now, to: event.start)
+            return localizer.countdown(style, ongoing: false, from: now, to: event.start)
         }
     }
 

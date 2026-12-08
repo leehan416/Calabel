@@ -35,6 +35,12 @@ final class CalendarStore: ObservableObject {
     @Published var shrinkTitleForCountdown = false {
         didSet { preferences.shrinkTitleForCountdown = shrinkTitleForCountdown }
     }
+    @Published var countdownStyle: CountdownStyle = .standard {
+        didSet { preferences.countdownStyle = countdownStyle }
+    }
+    @Published var hideMenuBarTitle = false {
+        didSet { preferences.hideMenuBarTitle = hideMenuBarTitle }
+    }
     @Published var language: AppLanguage {
         didSet { preferences.language = language }
     }
@@ -57,6 +63,8 @@ final class CalendarStore: ObservableObject {
         self.menuBarTitleLength = preferences.menuBarTitleLength
         self.showTitleEllipsis = preferences.showTitleEllipsis
         self.shrinkTitleForCountdown = preferences.shrinkTitleForCountdown
+        self.countdownStyle = preferences.countdownStyle
+        self.hideMenuBarTitle = preferences.hideMenuBarTitle
         self.language = preferences.language
         if demo {
             connected = true

@@ -49,6 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         store.$menuBarTitleLength.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$showTitleEllipsis.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$shrinkTitleForCountdown.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
+        store.$countdownStyle.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
+        store.$hideMenuBarTitle.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$language.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$connected.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
         store.$accessDenied.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateMenu() }.store(in: &subscriptions)
@@ -167,16 +169,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let quit = NSMenuItem(title: localizer.text(.quit), action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
-        let statusFont = NSFont.systemFont(ofSize: store.menuBarFontSize, weight: .medium)
+        // Equal-width digits keep the item from shifting as the countdown ticks.
+        let statusFont = NSFont.monospacedDigitSystemFont(ofSize: store.menuBarFontSize, weight: .medium)
         let summary: String
         switch statusMoment {
         case .inProgress(let event), .upcoming(let event):
-            summary = AgendaLogic.statusTitle(
+            let countdown = AgendaLogic.countdown(
+                for: moment, now: now, language: store.resolvedLanguage, style: store.countdownStyle
+            )
+            summary = store.hideMenuBarTitle ? countdown : AgendaLogic.statusTitle(
                 localizer.eventTitle(event.title),
                 maxLength: store.menuBarTitleLength,
                 showEllipsis: store.showTitleEllipsis,
-                countdown: AgendaLogic.countdown(for: moment, now: now, language: store.resolvedLanguage),
-                referenceCountdown: store.shrinkTitleForCountdown ? localizer.referenceCountdown : nil,
+                countdown: countdown,
+                referenceCountdown: store.shrinkTitleForCountdown ? localizer.referenceCountdown(store.countdownStyle) : nil,
                 width: { ($0 as NSString).size(withAttributes: [.font: statusFont]).width }
             )
         case .none: summary = "Calabel"

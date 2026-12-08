@@ -75,6 +75,17 @@ private struct CalendarSettingsView: View {
                     range: 1...8,
                     accessibilityLabel: localizer.text(.markerThicknessAccessibility)
                 )
+                Picker(localizer.text(.countdownStyle), selection: Binding(
+                    get: { store.countdownStyle.resolved(for: store.resolvedLanguage) },
+                    set: { store.countdownStyle = $0 }
+                )) {
+                    ForEach(CountdownStyle.options(for: store.resolvedLanguage), id: \.self) { style in
+                        Text(localizer.countdownStyleName(style)).tag(style)
+                    }
+                }
+                Toggle(localizer.text(.hideMenuBarTitle), isOn: $store.hideMenuBarTitle)
+                    .toggleStyle(.checkbox)
+                Group {
                 HStack(spacing: 10) {
                     Text(localizer.text(.titleLength))
                         .frame(width: 150, alignment: .leading)
@@ -88,6 +99,8 @@ private struct CalendarSettingsView: View {
                     .toggleStyle(.checkbox)
                 Toggle(localizer.text(.shrinkTitle), isOn: $store.shrinkTitleForCountdown)
                     .toggleStyle(.checkbox)
+                }
+                .disabled(store.hideMenuBarTitle)
                 HStack(spacing: 10) {
                     Text(localizer.text(.statusLookAhead))
                         .frame(width: 150, alignment: .leading)
