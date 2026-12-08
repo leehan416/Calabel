@@ -39,10 +39,14 @@ Click the menu bar item to see events from today through the next six days. Clic
 | Show … after a shortened title | On | On / Off |
 | Shorten title when the countdown gets longer | Off | On / Off |
 | Marker spacing | 4 pt | 0–16 pt |
+| Countdown style | Standard | Standard `in 1h 30m` / Timer `1:30` (Korean also offers `1h 30m`) |
+| Hide title in the menu bar | Off | On / Off |
 | Marker thickness | 3 pt | 1–8 pt |
 | Show events within | 12 hours | 1–168 hours |
 
 **"Shorten title when the countdown gets longer" keeps the menu bar item from growing.** When `in 2h` becomes `in 1h 59m`, the item gets wider. With this on, the title is shortened by the same amount. At least five title characters stay, so shorter titles are never cut.
+
+**Countdown style** applies to the menu bar only; the agenda menu and tooltip keep the standard wording. In the timer style, only ongoing events get `left` (`1:30 left`). Timer digits have equal widths, so the item does not move as time passes.
 
 ## Privacy
 
