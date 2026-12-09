@@ -250,14 +250,14 @@ struct CalabelLocalizer {
         return switch (language, style) {
         case (.korean, .standard): "기본 (1시간 30분 후)"
         case (.korean, .abbreviated): "영문 축약 (1h 30m)"
-        case (.korean, .timer): "타이머 (1:30)"
+        case (.korean, .timer): "타이머 (1:30 후)"
         case (_, .standard): "Standard (in 1h 30m)"
         case (_, .abbreviated): "Abbreviated (1h 30m)"
-        case (_, .timer): "Timer (1:30)"
+        case (_, .timer): "Timer (in 1:30)"
         }
     }
 
-    /// Menu bar countdown in the chosen style; upcoming events show only the duration in short styles.
+    /// Menu bar countdown in the chosen style; abbreviated upcoming events show only the duration.
     func countdown(_ style: CountdownStyle, ongoing: Bool, from now: Date, to target: Date) -> String {
         let short: String
         switch style.resolved(for: language) {
@@ -269,8 +269,11 @@ struct CalabelLocalizer {
             let seconds = countdownSeconds(from: now, to: target)
             short = "\(seconds / 3_600):\(String(format: "%02d", (seconds % 3_600) / 60))"
         }
-        guard ongoing else { return short }
-        return language == .korean ? "\(short) 남음" : "\(short) left"
+        let korean = language == .korean
+        if ongoing { return korean ? "\(short) 남음" : "\(short) left" }
+        // A bare "1:30" reads like a clock time, so the timer keeps its "후"/"in" marker.
+        guard style.resolved(for: language) == .timer else { return short }
+        return korean ? "\(short) 후" : "in \(short)"
     }
 
     func durationLabel(from start: Date, to end: Date) -> String {
@@ -292,7 +295,7 @@ struct CalabelLocalizer {
         return language == .korean ? "\(duration) 후" : "in \(duration)"
     }
 
-    /// Two-hour upcoming label ("2시간 후", "2:00") that sets the steady menu bar width; fixed dates keep it exact.
+    /// Two-hour upcoming label ("2시간 후", "2:00 후") that sets the steady menu bar width; fixed dates keep it exact.
     func referenceCountdown(_ style: CountdownStyle) -> String {
         countdown(style, ongoing: false, from: Date(timeIntervalSinceReferenceDate: 0), to: Date(timeIntervalSinceReferenceDate: 7_200))
     }
